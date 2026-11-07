@@ -340,18 +340,10 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
           var vids = document.querySelectorAll('video');
           for (var i = 0; i < vids.length; i++) {
             var v = vids[i];
-            if (v) {
-              if (v.paused && v.currentTime > 0 && !v.ended) {
-                v.play().catch(function(){});
-              }
-              var oldTransform = v.style.transform;
-              v.style.transform = 'translateZ(0)';
-              setTimeout(function() { v.style.transform = oldTransform || ''; }, 50);
+            if (v && v.paused && v.currentTime > 0 && !v.ended) {
+              v.play().catch(function(){});
             }
           }
-        } catch(e) {}
-        try {
-          window.dispatchEvent(new Event('resize'));
         } catch(e) {}
       }
       window.wakeAndResumeVideo = wakeAndResumeVideo;
@@ -413,11 +405,6 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
           if (h.includes(adDomains[i])) return false;
         }
 
-        if (h.includes('/pop') || h.includes('/ad') || h.includes('/clk') || h.includes('/out/') ||
-            h.includes('redirect') || h.includes('/promo') || h.includes('/click')) {
-          return false;
-        }
-
         try {
           var parsed = new URL(href, window.location.origin);
           var host = parsed.hostname.toLowerCase();
@@ -431,10 +418,14 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
           for (var j = 0; j < allowedHostKeywords.length; j++) {
             if (host.includes(allowedHostKeywords[j])) return true;
           }
-          return false;
-        } catch(e) {
+        } catch(e) {}
+
+        if (h.includes('/pop') || h.includes('/ad') || h.includes('/clk') || h.includes('/out/') ||
+            h.includes('redirect') || h.includes('/promo') || h.includes('/click')) {
           return false;
         }
+
+        return false;
       }
 
       // Hide common ad containers with CSS.
@@ -503,6 +494,7 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
       function isAdOrFakePopupText(text) {
         if (!text) return false;
         var t = text.toLowerCase();
+        if (t.includes('quick check') || t.includes('vidsrc') || t.includes('continue to') || t.includes('try again')) return false;
         var phrases = [
           'missed video call', 'missed video calls',
           'join the video call', 'incoming call', 'has something to show',
@@ -511,7 +503,7 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
           'follow the instruction', 'instruction on the next page',
           'next page to proceed', 'update required', 'virus detected',
           'system alert', 'vpn recommended', 'security warning',
-          'verify you are human', 'click allow', 'press allow',
+          'click allow', 'press allow',
           'allow notifications', 'claim your prize', 'spin to win',
           'congratulations', 'your device is infected', 'battery damaged'
         ];
@@ -552,6 +544,31 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
         return false;
       }
 
+      // Protection helper for verification challenges (VidSrc quick check, Turnstile, CAPTCHA)
+      function isVerificationOrPlayerControl(el) {
+        if (!el) return false;
+        try {
+          if (isPlayerControl(el)) return true;
+          var node = el;
+          var depth = 0;
+          while (node && node !== document.body && depth < 6) {
+            var txt = (node.textContent || '').toLowerCase();
+            var cls = ((node.className || '') + ' ' + (node.id || '')).toString().toLowerCase();
+
+            if (txt.includes('quick check') || txt.includes('vidsrc') || txt.includes('continue to') ||
+                txt.includes('turnstile') || txt.includes('captcha') || txt.includes('human') ||
+                txt.includes('try again') || txt.includes('reload page') ||
+                cls.includes('check') || cls.includes('verify') || cls.includes('challenge') ||
+                cls.includes('turnstile') || cls.includes('captcha') || cls.includes('vidsrc')) {
+              return true;
+            }
+            node = node.parentElement;
+            depth++;
+          }
+        } catch(e) {}
+        return false;
+      }
+
       // Finds and removes fake video call / chat / system message / notification cards.
       function removeFakeCallPopups() {
         try {
@@ -560,6 +577,8 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
           var elems = document.body.querySelectorAll('div, a, section, aside, form, dialog, p, span, header, footer');
           for (var i = 0; i < elems.length; i++) {
             var el = elems[i];
+
+            if (isVerificationOrPlayerControl(el)) continue;
 
             // Never touch anything that holds or is the video or main iframe player.
             if (el.tagName === 'VIDEO' || el.tagName === 'IFRAME' || el.querySelector('video, iframe')) continue;
@@ -611,6 +630,8 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
           var elems = document.body.querySelectorAll('div, section, aside, form, dialog, p, span, header, footer');
           for (var i = 0; i < elems.length; i++) {
             var el = elems[i];
+
+            if (isVerificationOrPlayerControl(el)) continue;
 
             // Protect video, iframe, canvas, and active main player media
             if (el.tagName === 'VIDEO' || el.tagName === 'IFRAME') continue;
@@ -701,6 +722,8 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
           for (var j = 0; j < boxes.length; j++) {
             var el = boxes[j];
 
+            if (isVerificationOrPlayerControl(el)) continue;
+
             // Never touch anything that holds the video
             if (el.querySelector('video, canvas, iframe')) continue;
 
@@ -749,6 +772,8 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
 
           for (var i = 0; i < elems.length; i++) {
             var el = elems[i];
+
+            if (isVerificationOrPlayerControl(el)) continue;
 
             // Protect video element and iframe player
             if (el.tagName === 'VIDEO' || el.tagName === 'IFRAME') continue;
@@ -815,6 +840,8 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
           var elems = document.body.querySelectorAll('div, aside, section, iframe, span, a, header, footer');
           for (var i = 0; i < elems.length; i++) {
             var el = elems[i];
+
+            if (isVerificationOrPlayerControl(el)) continue;
 
             // 1. Protect video element and active main iframe player
             if (el.tagName === 'VIDEO' || el.querySelector('video')) continue;
@@ -885,6 +912,8 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
           var elems = document.querySelectorAll('body > div, body > aside, body > section, a[target="_blank"]');
           for (var i = 0; i < elems.length; i++) {
             var el = elems[i];
+
+            if (isVerificationOrPlayerControl(el)) continue;
 
             if (el.tagName === 'A' && el.getAttribute('target') === '_blank') {
               var href = (el.getAttribute('href') || '').toLowerCase();
@@ -983,13 +1012,14 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
       try {
         var eventsToBlock = ['click', 'touchstart', 'touchend', 'pointerdown', 'mousedown'];
         var handleInteraction = function(e) {
+          var target = e.target;
+          if (isVerificationOrPlayerControl(target)) return;
           disablePopups();
           removeInvisibleOverlays();
           removeCornerAdBoxes();
           removeFakeCallPopups();
           removeLeftoverBlackBoxes();
           removeAdLeftovers();   // NEW
-          var target = e.target;
           var depth = 0;
           while (target && target !== document.body && target !== document.documentElement && depth < 6) {
             var tag = target.tagName ? target.tagName.toUpperCase() : '';
@@ -1011,7 +1041,7 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
               var zVal = parseInt(tStyle.zIndex, 10);
               if (zVal > 5 || isNaN(zVal)) {
                 var hasMedia = target.querySelector('video, iframe');
-                var hasControl = isPlayerControl(target) || target.querySelector('button, svg, path, [class*="control"], [class*="vjs"], [class*="jw"], [class*="plyr"]');
+                var hasControl = isVerificationOrPlayerControl(target) || target.querySelector('button, svg, path, [class*="control"], [class*="vjs"], [class*="jw"], [class*="plyr"]');
                 if (!hasMedia && !hasControl) {
                   var tText = (target.textContent || '').trim();
                   if (tText.length < 50 || isAdOrFakePopupText(tText) || target.getAttribute('target') === '_blank') {
@@ -1065,12 +1095,12 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
         }, 400);
       }
 
-      // Faster periodic scan (runs every 500ms)
-      setInterval(purgeLoadersAndAds, 500);
+      // Periodic scan
+      setInterval(purgeLoadersAndAds, 1500);
 
       // Video playback event listeners to purge leftover ad boxes
       try {
-        ['timeupdate', 'play', 'pause', 'seeked'].forEach(function(evt) {
+        ['play', 'pause', 'seeked'].forEach(function(evt) {
           document.addEventListener(evt, purgeLoadersAndAds, true);
         });
       } catch(e) {}
@@ -1362,35 +1392,34 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
       return false;
     }
 
-    // 1. Block anything that looks like an ad
-    if (_looksLikeAd(lower)) {
-      debugPrint("Blocking ad URL: $lower");
-      return false;
-    }
-
-    // 2. Lock main frame after initial load to prevent redirect ads replacing the player
-    if (isMainFrame && _hasLoadedOnce) {
-      final currentUri = Uri.tryParse(_playerUrl);
-      final reqUri = Uri.tryParse(lower);
-      if (currentUri != null && reqUri != null) {
-        final isSameHost = reqUri.host.toLowerCase() == currentUri.host.toLowerCase();
-        if (!isSameHost) {
-          debugPrint("Blocking main frame navigation away from player host: $lower");
-          return false;
-        }
-      }
-    }
-
     final playerHost = Uri.tryParse(_playerUrl)?.host.toLowerCase();
     final requestUri = Uri.tryParse(lower);
     final requestHost = requestUri?.host.toLowerCase() ?? "";
 
-    // 3. Allow if domain is in our allowed domains list OR matches player host
+    // 1. Allow if domain is in our allowed domains list OR matches player host
     final isAllowedDomain = kAllowedDomains.any((domain) => requestHost.contains(domain)) ||
         (playerHost != null && playerHost.isNotEmpty && requestHost.contains(playerHost));
 
     if (isAllowedDomain || lower == _playerUrl.toLowerCase()) {
       return true;
+    }
+
+    // 2. Block anything that looks like an ad for non-allowed domains
+    if (_looksLikeAd(lower)) {
+      debugPrint("Blocking ad URL: $lower");
+      return false;
+    }
+
+    // 3. Lock main frame after initial load to prevent redirect ads replacing the player
+    if (isMainFrame && _hasLoadedOnce) {
+      final currentUri = Uri.tryParse(_playerUrl);
+      if (currentUri != null && requestUri != null) {
+        final isSameHost = requestUri.host.toLowerCase() == currentUri.host.toLowerCase();
+        if (!isSameHost) {
+          debugPrint("Blocking main frame navigation away from player host: $lower");
+          return false;
+        }
+      }
     }
 
     debugPrint("Blocking navigation to: $lower");
@@ -1405,6 +1434,15 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
       WebResourceRequest request,
       ) async {
     final url = request.url.toString().toLowerCase();
+    final uri = Uri.tryParse(url);
+    final host = uri?.host.toLowerCase() ?? "";
+
+    // Do NOT intercept/block resources on allowed domains or player host
+    final playerHost = Uri.tryParse(_playerUrl)?.host.toLowerCase();
+    final isAllowedDomain = kAllowedDomains.any((domain) => host.contains(domain)) ||
+        (playerHost != null && playerHost.isNotEmpty && host.contains(playerHost));
+
+    if (isAllowedDomain) return null;
 
     if (_looksLikeAd(url)) {
       debugPrint("Intercepted and blocked ad resource: $url");
@@ -1993,6 +2031,11 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
         javaScriptCanOpenWindowsAutomatically: false,
         supportMultipleWindows: true,
         isInspectable: kDebugMode,
+        thirdPartyCookiesEnabled: true,
+        domStorageEnabled: true,
+        databaseEnabled: true,
+        cacheEnabled: true,
+        sharedCookiesEnabled: true,
       ),
 
       onWebViewCreated: (controller) {
@@ -2141,28 +2184,40 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> with WindowListen
       }
     } else {
       // ---------- Android / iOS ----------
-      body = Stack(
-        children: [
-          // Tapping the video shows / hides our controls
-          Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) {
-              if (mounted) {
-                setState(() {
-                  _showControls = !_showControls;
-                  if (_showControls) {
-                    _startHideTimer();
-                  } else {
-                    _hideTimer?.cancel();
-                  }
-                });
-              }
-            },
-            child: _buildInAppWebView(),
-          ),
-          if (isLoading && !_hasLoadedOnce) _buildLoadingOverlay(),
-          _buildMobileControls(),
-        ],
+      body = Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent) {
+            if (!_showControls) {
+              setState(() => _showControls = true);
+              _startHideTimer();
+            }
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Stack(
+          children: [
+            // Tapping the video shows / hides our controls
+            Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (_) {
+                if (mounted) {
+                  setState(() {
+                    _showControls = !_showControls;
+                    if (_showControls) {
+                      _startHideTimer();
+                    } else {
+                      _hideTimer?.cancel();
+                    }
+                  });
+                }
+              },
+              child: _buildInAppWebView(),
+            ),
+            if (isLoading && !_hasLoadedOnce) _buildLoadingOverlay(),
+            _buildMobileControls(),
+          ],
+        ),
       );
     }
 

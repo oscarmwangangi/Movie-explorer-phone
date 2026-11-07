@@ -16,7 +16,8 @@ String? validateEmail(String? email) {
 }
 
 /// A reusable custom text field widget designed for cinematic styling.
-class CustomTextField extends StatelessWidget {
+/// Supports explicit FocusNode binding and TV focus highlight styling.
+class CustomTextField extends StatefulWidget {
   final String hintText;
   final IconData icon;
   final bool obscureText;
@@ -26,6 +27,8 @@ class CustomTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
+  final bool autofocus;
+  final FocusNode? focusNode;
 
   const CustomTextField({
     this.onSuffixTap,
@@ -37,38 +40,107 @@ class CustomTextField extends StatelessWidget {
     this.keyboardType,
     this.textInputAction,
     this.onSubmitted,
+    this.autofocus = false,
+    this.focusNode,
     super.key,
   });
 
   @override
+  State<CustomTextField> createState() => _CustomTextFieldState();
+}
+
+class _CustomTextFieldState extends State<CustomTextField> {
+  late FocusNode _effectiveFocusNode;
+  bool _isInternalFocusNode = false;
+  bool _isFocused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _setupFocusNode();
+  }
+
+  void _setupFocusNode() {
+    if (widget.focusNode != null) {
+      _effectiveFocusNode = widget.focusNode!;
+      _isInternalFocusNode = false;
+    } else {
+      _effectiveFocusNode = FocusNode();
+      _isInternalFocusNode = true;
+    }
+    _effectiveFocusNode.addListener(_handleFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(CustomTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.focusNode != oldWidget.focusNode) {
+      _effectiveFocusNode.removeListener(_handleFocusChange);
+      if (_isInternalFocusNode) {
+        _effectiveFocusNode.dispose();
+      }
+      _setupFocusNode();
+    }
+  }
+
+  @override
+  void dispose() {
+    _effectiveFocusNode.removeListener(_handleFocusChange);
+    if (_isInternalFocusNode) {
+      _effectiveFocusNode.dispose();
+    }
+    super.dispose();
+  }
+
+  void _handleFocusChange() {
+    if (mounted) {
+      setState(() {
+        _isFocused = _effectiveFocusNode.hasFocus;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return TextField(
-      controller: controller,
-      obscureText: obscureText,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      onSubmitted: onSubmitted,
+      controller: widget.controller,
+      focusNode: _effectiveFocusNode,
+      autofocus: widget.autofocus,
+      obscureText: widget.obscureText,
+      keyboardType: widget.keyboardType,
+      textInputAction: widget.textInputAction,
+      onSubmitted: widget.onSubmitted,
       style: const TextStyle(color: Colors.white),
       decoration: InputDecoration(
         filled: true,
-        fillColor: Colors.black.withOpacity(0.3), // Semi-transparent dark fill
-        hintText: hintText,
+        fillColor: _isFocused
+            ? Colors.white.withOpacity(0.12)
+            : Colors.black.withOpacity(0.3),
+        hintText: widget.hintText,
         hintStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
-        prefixIcon: Icon(icon, color: const Color(0xFFE8894D)), // Warm orange
-        suffixIcon: suffixIcon != null
-            ? IconButton(
-                icon: Icon(suffixIcon, color: Colors.white54),
-                onPressed: onSuffixTap,
+        prefixIcon: Icon(
+          widget.icon,
+          color: _isFocused ? Colors.white : const Color(0xFFE8894D),
+        ),
+        suffixIcon: widget.suffixIcon != null
+            ? ExcludeFocus(
+                child: IconButton(
+                  icon: Icon(
+                    widget.suffixIcon,
+                    color: _isFocused ? Colors.white70 : Colors.white54,
+                  ),
+                  onPressed: widget.onSuffixTap,
+                ),
               )
             : null,
         contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 24),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(28), // Pill-shaped
-          borderSide: const BorderSide(color: Color(0xFFE8894D), width: 1.5), // Warm orange border
+          borderRadius: BorderRadius.circular(28),
+          borderSide: const BorderSide(color: Color(0xFFE8894D), width: 1.5),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(28),
-          borderSide: const BorderSide(color: Color(0xFFF4A03F), width: 2), // Brighter orange when focused
+          borderSide: const BorderSide(color: Colors.white, width: 2.5),
         ),
       ),
     );

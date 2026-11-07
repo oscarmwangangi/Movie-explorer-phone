@@ -17,7 +17,17 @@ const double kDesktopBreakpoint = 1024;
 const double kMaxContentWidth = 1600;
 
 bool isDesktopWidth(BuildContext context) {
-  return MediaQuery.of(context).size.width >= kDesktopBreakpoint;
+  final media = MediaQuery.of(context);
+  return media.size.width >= kDesktopBreakpoint ||
+      media.navigationMode == NavigationMode.directional;
+}
+
+/// Returns true if the device is operating with directional navigation
+/// (e.g. Android TV remote / D-pad) or on a TV-sized viewport.
+bool isTV(BuildContext context) {
+  final media = MediaQuery.of(context);
+  return media.navigationMode == NavigationMode.directional ||
+      media.size.width >= 1400;
 }
 
 /// True on platforms that don't support the mobile WebView / embedded

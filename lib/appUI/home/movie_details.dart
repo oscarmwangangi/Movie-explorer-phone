@@ -164,24 +164,13 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
             itemBuilder: (context, index) {
               final season = seasons[index];
               final bool isSelected = selectedSeason == season['season_number'];
-              return GestureDetector(
+              return _SeasonChip(
+                label: season['name'] ?? "Season ${season['season_number']}",
+                isSelected: isSelected,
                 onTap: () {
                   setState(() => selectedSeason = season['season_number']);
                   _fetchEpisodes(selectedSeason);
                 },
-                child: Container(
-                  margin: const EdgeInsets.only(right: 12),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(
-                    color: isSelected ? AppColors.accent : AppColors.surface,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    season['name'] ?? "Season ${season['season_number']}",
-                    style: TextStyle(color: isSelected ? Colors.white : Colors.white70, fontWeight: FontWeight.bold),
-                  ),
-                ),
               );
             },
           ),
@@ -197,14 +186,32 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                 itemCount: episodes.length,
                 itemBuilder: (context, index) {
                   final episode = episodes[index];
+                  void playEpisode() {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => MoviePlayerScreen(
+                          tmdbId: widget.movie['id'],
+                          title: "${widget.movie['name'] ?? 'TV Show'} - S$selectedSeason E${episode['episode_number']}",
+                          isTv: true,
+                          season: selectedSeason,
+                          episode: episode['episode_number'],
+                          posterPath: episode['still_path'] ?? widget.movie['poster_path'],
+                          backdropPath: widget.movie['backdrop_path'],
+                          voteAverage: widget.movie['vote_average'],
+                        ),
+                      ),
+                    );
+                  }
                   return Container(
                     margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: ListTile(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      onTap: playEpisode,
                       leading: episode['still_path'] != null
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(8),
@@ -220,23 +227,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                       subtitle: Text(episode['air_date'] ?? '', style: const TextStyle(color: Colors.white54, fontSize: 12)),
                       trailing: IconButton(
                         icon: const Icon(Icons.play_circle_fill, color: AppColors.accent, size: 32),
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => MoviePlayerScreen(
-                                tmdbId: widget.movie['id'],
-                                title: "${widget.movie['name'] ?? 'TV Show'} - S$selectedSeason E${episode['episode_number']}",
-                                isTv: true,
-                                season: selectedSeason,
-                                episode: episode['episode_number'],
-                                posterPath: episode['still_path'] ?? widget.movie['poster_path'],
-                                backdropPath: widget.movie['backdrop_path'],
-                                voteAverage: widget.movie['vote_average'],
-                              ),
-                            ),
-                          );
-                        },
+                        onPressed: playEpisode,
                       ),
                     ),
                   );
@@ -579,6 +570,58 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SeasonChip extends StatefulWidget {
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _SeasonChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  State<_SeasonChip> createState() => _SeasonChipState();
+}
+
+class _SeasonChipState extends State<_SeasonChip> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      onFocusChange: (f) => setState(() => _focused = f),
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(20),
+        focusColor: Colors.transparent,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          margin: const EdgeInsets.only(right: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: widget.isSelected ? AppColors.accent : AppColors.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: _focused ? Colors.white : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            widget.label,
+            style: TextStyle(
+              color: widget.isSelected || _focused ? Colors.white : Colors.white70,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
       ),
     );
   }
