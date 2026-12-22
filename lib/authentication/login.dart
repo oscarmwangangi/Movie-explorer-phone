@@ -25,44 +25,12 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
 
-  // Explicit focus nodes to enable smooth D-Pad navigation on Android TV / remotes
-  late final FocusNode emailFocusNode;
-  late final FocusNode passwordFocusNode;
-
   bool isLoading = false;
   String? errorMessage;
 
   @override
   void initState() {
     super.initState();
-
-    // Configure focus nodes with directional key listeners so Down/Up arrows
-    // move focus reliably between input fields on TV remote without getting stuck.
-    emailFocusNode = FocusNode(
-      debugLabel: 'EmailField',
-      onKeyEvent: (node, event) {
-        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowDown) {
-          passwordFocusNode.requestFocus();
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-    );
-
-    passwordFocusNode = FocusNode(
-      debugLabel: 'PasswordField',
-      onKeyEvent: (node, event) {
-        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowUp) {
-          emailFocusNode.requestFocus();
-          return KeyEventResult.handled;
-        } else if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowDown) {
-          FocusScope.of(context).focusInDirection(TraversalDirection.down);
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-    );
-
     _checkAutoLogin();
     _loadRememberedCredentials();
   }
@@ -71,8 +39,6 @@ class _LoginScreenState extends State<LoginScreen> {
   void dispose() {
     emailController.dispose();
     passwordController.dispose();
-    emailFocusNode.dispose();
-    passwordFocusNode.dispose();
     super.dispose();
   }
 
@@ -105,7 +71,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final error = await ApiService.login(email, password);
 
-    if (!mounted) return; // screen was closed while we were waiting
+    if (!mounted) return;
 
     if (error != null) {
       setState(() {
@@ -115,7 +81,6 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // Save or clear remembered credentials
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('remember_me', rememberMe);
     if (rememberMe) {
@@ -133,13 +98,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Detect if running in TV directional navigation mode for UI scaling & safe padding
     final bool tv = isTV(context);
 
     return Scaffold(
       body: Stack(
         children: [
-          // 1. Background Image with Scrim
+          // Background Image with Scrim
           Positioned.fill(
             child: Image.asset(
               'images/view-urban-dark-city-with-fog.jpg',
@@ -156,15 +120,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withOpacity(0.4),
-                    Colors.black.withOpacity(0.8),
+                    Colors.black.withValues(alpha: 0.4),
+                    Colors.black.withValues(alpha: 0.8),
                   ],
                 ),
               ),
             ),
           ),
 
-          // 2. Content with auto-scroll and TV edge margins
+          // Form Content
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -183,7 +147,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFFFF8C42).withOpacity(0.3),
+                              color: const Color(0xFFFF8C42).withValues(alpha: 0.3),
                               blurRadius: 20,
                               spreadRadius: 5,
                             ),
@@ -203,7 +167,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       SizedBox(height: tv ? 12 : 16),
 
-                      // App Name with Gradient
+                      // App Name
                       ShaderMask(
                         shaderCallback: (bounds) => const LinearGradient(
                           colors: [Color(0xFFFF8C42), Color(0xFFE85D25)],
@@ -221,26 +185,21 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       SizedBox(height: tv ? 24 : 48),
 
-                      // Email Field
+                      // Email Field (Wrapper highlighted on TV)
                       CustomTextField(
                         controller: emailController,
-                        focusNode: emailFocusNode,
                         autofocus: true,
                         hintText: "Email",
                         icon: Icons.email_outlined,
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
-                        onSubmitted: (_) {
-                          passwordFocusNode.requestFocus();
-                        },
                       ),
 
                       SizedBox(height: tv ? 16 : 24),
 
-                      // Password Field
+                      // Password Field (Wrapper highlighted on TV)
                       CustomTextField(
                         controller: passwordController,
-                        focusNode: passwordFocusNode,
                         hintText: "Password",
                         icon: Icons.lock_outline,
                         obscureText: obscureText,
@@ -256,7 +215,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       SizedBox(height: tv ? 8 : 12),
 
-                      // Remember Me Checkbox with TV Focus support
+                      // Remember Me Checkbox with single focus stop
                       _RememberMeTile(
                         value: rememberMe,
                         onChanged: (val) => setState(() => rememberMe = val),
@@ -264,7 +223,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       SizedBox(height: tv ? 16 : 24),
 
-                      // Gradient Login Button with TV Focus support
+                      // Gradient Login Button with single focus stop
                       _FocusableGradientButton(
                         onPressed: isLoading ? null : _handleLogin,
                         child: isLoading
@@ -298,7 +257,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       SizedBox(height: tv ? 16 : 24),
 
-                      // Footer Links with focusable buttons for D-Pad
+                      // Footer Links with single focus stop per link
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -366,7 +325,7 @@ class _RememberMeTileState extends State<_RememberMeTile> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            color: _focused ? Colors.white.withOpacity(0.15) : Colors.transparent,
+            color: _focused ? Colors.white.withValues(alpha: 0.15) : Colors.transparent,
             border: Border.all(
               color: _focused ? const Color(0xFFFF8C42) : Colors.transparent,
               width: 1.5,
@@ -375,14 +334,16 @@ class _RememberMeTileState extends State<_RememberMeTile> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                height: 24,
-                width: 24,
-                child: Checkbox(
-                  value: widget.value,
-                  activeColor: const Color(0xFFFF8C42),
-                  checkColor: Colors.white,
-                  onChanged: (val) => widget.onChanged(val ?? false),
+              ExcludeFocus(
+                child: SizedBox(
+                  height: 24,
+                  width: 24,
+                  child: Checkbox(
+                    value: widget.value,
+                    activeColor: const Color(0xFFFF8C42),
+                    checkColor: Colors.white,
+                    onChanged: (val) => widget.onChanged(val ?? false),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -432,38 +393,34 @@ class _FocusableGradientButtonState extends State<_FocusableGradientButton> {
         }
         return KeyEventResult.ignored;
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        width: double.infinity,
-        height: 56,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
-          gradient: const LinearGradient(
-            colors: [Color(0xFF8B2E1F), Color(0xFFF4A03F)],
-          ),
-          border: Border.all(
-            color: _focused ? Colors.white : Colors.transparent,
-            width: 2.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: _focused
-                  ? const Color(0xFFFF8C42).withOpacity(0.6)
-                  : const Color(0xFF8B2E1F).withOpacity(0.4),
-              blurRadius: _focused ? 18 : 12,
-              spreadRadius: _focused ? 2 : 0,
-              offset: const Offset(0, 4),
+      child: InkWell(
+        onTap: widget.onPressed,
+        borderRadius: BorderRadius.circular(28),
+        focusColor: Colors.transparent,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: double.infinity,
+          height: 56,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF8B2E1F), Color(0xFFF4A03F)],
             ),
-          ],
-        ),
-        child: ElevatedButton(
-          onPressed: widget.onPressed,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.transparent,
-            shadowColor: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
+            border: Border.all(
+              color: _focused ? Colors.white : Colors.transparent,
+              width: 2.5,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: _focused
+                    ? const Color(0xFFFF8C42).withValues(alpha: 0.6)
+                    : const Color(0xFF8B2E1F).withValues(alpha: 0.4),
+                blurRadius: _focused ? 18 : 12,
+                spreadRadius: _focused ? 2 : 0,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: widget.child,
         ),
@@ -514,7 +471,7 @@ class _FocusableTextButtonState extends State<_FocusableTextButton> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            color: _focused ? Colors.white.withOpacity(0.15) : Colors.transparent,
+            color: _focused ? Colors.white.withValues(alpha: 0.15) : Colors.transparent,
             border: Border.all(
               color: _focused ? const Color(0xFFFF8C42) : Colors.transparent,
               width: 1.5,

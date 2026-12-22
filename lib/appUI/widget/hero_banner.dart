@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:movie_explorer/appUI/home/movie_details.dart';
 import 'package:movie_explorer/appUI/home/movie_player.dart';
 import 'package:movie_explorer/appUI/services/favorites_service.dart';
+import 'package:movie_explorer/reusable/responsive.dart';
 import 'package:movie_explorer/theme/app_breakpoints.dart';
 import 'package:movie_explorer/theme/app_colors.dart';
 
 /// Large cinematic hero shown at the top of the Home screen, built from
-/// one of the existing TMDB "trending" results — no new API calls.
+/// one of the existing TMDB "trending" results.
 class HeroBanner extends StatefulWidget {
   final dynamic movie;
 
@@ -65,7 +67,7 @@ class _HeroBannerState extends State<HeroBanner> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     final movie = widget.movie;
-    final bool isTv = movie['name'] != null && movie['title'] == null;
+    final bool isTvSeries = movie['name'] != null && movie['title'] == null;
     final String title = movie['title'] ?? movie['name'] ?? '';
     final String overview = movie['overview'] ?? '';
     final double rating = (movie['vote_average'] as num?)?.toDouble() ?? 0;
@@ -77,6 +79,7 @@ class _HeroBannerState extends State<HeroBanner> with SingleTickerProviderStateM
 
     final double height = AppBreakpoints.heroHeight(context);
     final bool wide = AppBreakpoints.isDesktopOrTV(context);
+    final bool tvMode = isTV(context);
 
     return FadeTransition(
       opacity: _fade,
@@ -121,13 +124,14 @@ class _HeroBannerState extends State<HeroBanner> with SingleTickerProviderStateM
             Positioned(
               left: 0,
               right: 0,
-              bottom: 32,
+              bottom: tvMode ? 16 : 32,
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: wide ? 48 : 20),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: wide ? 640 : double.infinity),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         title,
@@ -136,12 +140,12 @@ class _HeroBannerState extends State<HeroBanner> with SingleTickerProviderStateM
                         style: TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,
-                          fontSize: wide ? 44 : 28,
+                          fontSize: tvMode ? 30 : (wide ? 44 : 28),
                           height: 1.05,
                           shadows: const [Shadow(blurRadius: 12, color: Colors.black87)],
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
                       Row(
                         children: [
                           const Icon(Icons.star, color: AppColors.rating, size: 18),
@@ -157,23 +161,26 @@ class _HeroBannerState extends State<HeroBanner> with SingleTickerProviderStateM
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              isTv ? "TV" : "MOVIE",
+                              isTvSeries ? "TV" : "MOVIE",
                               style: const TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 8),
                       Text(
                         overview,
-                        maxLines: wide ? 3 : 2,
+                        maxLines: tvMode ? 2 : (wide ? 3 : 2),
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 15, height: 1.4),
+                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 14, height: 1.3),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 14),
                       Row(
                         children: [
-                          ElevatedButton.icon(
+                          _HeroActionButton(
+                            primary: true,
+                            icon: const Icon(Icons.play_arrow, color: Colors.black),
+                            label: "Play",
                             onPressed: () {
                               Navigator.push(
                                 context,
@@ -181,7 +188,7 @@ class _HeroBannerState extends State<HeroBanner> with SingleTickerProviderStateM
                                   builder: (context) => MoviePlayerScreen(
                                     tmdbId: movie['id'],
                                     title: title,
-                                    isTv: isTv,
+                                    isTv: isTvSeries,
                                     posterPath: movie['poster_path'],
                                     backdropPath: movie['backdrop_path'],
                                     voteAverage: movie['vote_average'],
@@ -189,17 +196,12 @@ class _HeroBannerState extends State<HeroBanner> with SingleTickerProviderStateM
                                 ),
                               );
                             },
-                            icon: const Icon(Icons.play_arrow, color: Colors.black),
-                            label: const Text("Play"),
                           ),
                           const SizedBox(width: 12),
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              side: const BorderSide(color: Colors.white54),
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                            ),
+                          _HeroActionButton(
+                            primary: false,
+                            icon: const Icon(Icons.info_outline, color: Colors.white),
+                            label: "More Info",
                             onPressed: () {
                               Navigator.push(
                                 context,
@@ -208,8 +210,6 @@ class _HeroBannerState extends State<HeroBanner> with SingleTickerProviderStateM
                                 ),
                               );
                             },
-                            icon: const Icon(Icons.info_outline),
-                            label: const Text("More Info"),
                           ),
                           const SizedBox(width: 12),
                           _CircleIconButton(
@@ -231,7 +231,99 @@ class _HeroBannerState extends State<HeroBanner> with SingleTickerProviderStateM
   }
 }
 
-class _CircleIconButton extends StatelessWidget {
+class _HeroActionButton extends StatefulWidget {
+  final Widget icon;
+  final String label;
+  final VoidCallback onPressed;
+  final bool primary;
+
+  const _HeroActionButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.primary = false,
+  });
+
+  @override
+  State<_HeroActionButton> createState() => _HeroActionButtonState();
+}
+
+class _HeroActionButtonState extends State<_HeroActionButton> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      onFocusChange: (f) {
+        setState(() => _focused = f);
+        if (f) {
+          Scrollable.ensureVisible(
+            context,
+            alignment: 0.5,
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+          );
+        }
+      },
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent &&
+            (event.logicalKey == LogicalKeyboardKey.select ||
+             event.logicalKey == LogicalKeyboardKey.enter ||
+             event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+             event.logicalKey == LogicalKeyboardKey.gameButtonA)) {
+          widget.onPressed();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: InkWell(
+        onTap: widget.onPressed,
+        borderRadius: BorderRadius.circular(8),
+        focusColor: Colors.transparent,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          decoration: BoxDecoration(
+            color: widget.primary
+                ? (_focused ? const Color(0xFFFF8C42) : Colors.white)
+                : (_focused ? Colors.white.withValues(alpha: 0.2) : Colors.black.withValues(alpha: 0.4)),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: _focused ? Colors.white : (widget.primary ? Colors.transparent : Colors.white54),
+              width: _focused ? 2.5 : 1.0,
+            ),
+            boxShadow: _focused
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFFFF8C42).withValues(alpha: 0.6),
+                      blurRadius: 12,
+                      spreadRadius: 1,
+                    )
+                  ]
+                : [],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              widget.icon,
+              const SizedBox(width: 8),
+              Text(
+                widget.label,
+                style: TextStyle(
+                  color: widget.primary && !_focused ? Colors.black : Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CircleIconButton extends StatefulWidget {
   final IconData icon;
   final VoidCallback onTap;
   final String tooltip;
@@ -239,21 +331,57 @@ class _CircleIconButton extends StatelessWidget {
   const _CircleIconButton({required this.icon, required this.onTap, required this.tooltip});
 
   @override
+  State<_CircleIconButton> createState() => _CircleIconButtonState();
+}
+
+class _CircleIconButtonState extends State<_CircleIconButton> {
+  bool _focused = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.black.withOpacity(0.4),
-            border: Border.all(color: Colors.white54),
+    return Focus(
+      onFocusChange: (f) {
+        setState(() => _focused = f);
+        if (f) {
+          Scrollable.ensureVisible(
+            context,
+            alignment: 0.5,
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+          );
+        }
+      },
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent &&
+            (event.logicalKey == LogicalKeyboardKey.select ||
+             event.logicalKey == LogicalKeyboardKey.enter ||
+             event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+             event.logicalKey == LogicalKeyboardKey.gameButtonA)) {
+          widget.onTap();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Tooltip(
+        message: widget.tooltip,
+        child: InkWell(
+          onTap: widget.onTap,
+          customBorder: const CircleBorder(),
+          focusColor: Colors.transparent,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _focused ? const Color(0xFFFF8C42) : Colors.black.withValues(alpha: 0.4),
+              border: Border.all(
+                color: _focused ? Colors.white : Colors.white54,
+                width: _focused ? 2.5 : 1.0,
+              ),
+            ),
+            child: Icon(widget.icon, color: Colors.white),
           ),
-          child: Icon(icon, color: Colors.white),
         ),
       ),
     );

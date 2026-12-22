@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:movie_explorer/reusable/responsive.dart';
 
 /// Screen-size tiers used throughout the app so every screen reasons
-/// about "mobile / tablet / desktop / large desktop-TV" the same way,
-/// instead of each widget inventing its own width checks.
+/// about "mobile / tablet / desktop / large desktop-TV" the same way.
 enum ScreenTier { mobile, tablet, desktop, tv }
 
 class AppBreakpoints {
@@ -12,12 +12,13 @@ class AppBreakpoints {
   static const double desktop = 1024;
   static const double tv = 1600;
 
-  /// Maximum width the main content column ever grows to, even on an
-  /// ultra-wide monitor or a very large TV, so rows of cards and text
-  /// don't stretch uncomfortably edge-to-edge.
+  /// Maximum width the main content column ever grows to.
   static const double maxContentWidth = 1600;
 
-  static ScreenTier tierOf(BuildContext context) => tierForWidth(MediaQuery.of(context).size.width);
+  static ScreenTier tierOf(BuildContext context) {
+    if (isTV(context)) return ScreenTier.tv;
+    return tierForWidth(MediaQuery.of(context).size.width);
+  }
 
   static ScreenTier tierForWidth(double width) {
     if (width >= tv) return ScreenTier.tv;
@@ -27,12 +28,10 @@ class AppBreakpoints {
   }
 
   static bool isDesktopOrTV(BuildContext context) {
-    final tier = tierOf(context);
-    return tier == ScreenTier.desktop || tier == ScreenTier.tv;
+    return isDesktopWidth(context) || isTV(context);
   }
 
-  /// Picks a value based on the current screen tier. Any tier you don't
-  /// specify falls back to the next-smallest one you did specify.
+  /// Picks a value based on the current screen tier.
   static T value<T>(
     BuildContext context, {
     required T mobile,
@@ -52,16 +51,19 @@ class AppBreakpoints {
     }
   }
 
-  /// Target width for a poster-card grid cell at the current screen
-  /// tier. Feed this into SliverGridDelegateWithMaxCrossAxisExtent so
-  /// column count grows naturally with window width:
-  /// mobile ≈ 2–3 cols, tablet ≈ 3–5, desktop ≈ 5–7, TV ≈ 6–8+.
+  /// Target width for a poster-card grid cell.
   static double gridCardExtent(BuildContext context) {
     return value(context, mobile: 150, tablet: 160, desktop: 180, tv: 220);
   }
 
   /// Height for the Home screen's hero banner.
+  /// On TV viewports (e.g. 960x540), scales dynamically so hero banner buttons
+  /// are never pushed off-screen.
   static double heroHeight(BuildContext context) {
-    return value(context, mobile: 460, tablet: 520, desktop: 620, tv: 720);
+    final double screenHeight = MediaQuery.of(context).size.height;
+    if (isTV(context)) {
+      return (screenHeight * 0.70).clamp(360.0, 640.0);
+    }
+    return value(context, mobile: 460, tablet: 520, desktop: 620, tv: 680);
   }
 }

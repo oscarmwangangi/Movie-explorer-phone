@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'dart:io';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -17,6 +18,7 @@ import 'package:movie_explorer/appUI/tv_shows/tv_shows_screen.dart';
 import 'package:movie_explorer/appUI/search/search.dart';
 import 'package:movie_explorer/theme/app_theme.dart';
 import 'package:movie_explorer/reusable/subscription_gate.dart';
+import 'package:movie_explorer/reusable/responsive.dart';
 
 // Global webview environment to prevent re-initialization freezes
 WebViewEnvironment? globalWebViewEnvironment;
@@ -38,6 +40,7 @@ const String kWebViewBrowserArgs =
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initTVDetection();
   await dotenv.load(fileName: ".env");
 
   // Initialize for Desktop
@@ -91,6 +94,13 @@ class myApp extends StatelessWidget {
       title: 'Movie Explorer',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
+      shortcuts: {
+        ...WidgetsApp.defaultShortcuts,
+        LogicalKeySet(LogicalKeyboardKey.select): const ActivateIntent(),
+        LogicalKeySet(LogicalKeyboardKey.enter): const ActivateIntent(),
+        LogicalKeySet(LogicalKeyboardKey.numpadEnter): const ActivateIntent(),
+        LogicalKeySet(LogicalKeyboardKey.gameButtonA): const ActivateIntent(),
+      },
       initialRoute: LoginScreen.id,
       routes: {
         LoginScreen.id: (context) => const LoginScreen(),

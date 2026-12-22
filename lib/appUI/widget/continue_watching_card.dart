@@ -3,13 +3,7 @@ import 'package:movie_explorer/appUI/home/movie_player.dart';
 import 'package:movie_explorer/theme/app_colors.dart';
 import 'package:movie_explorer/theme/app_spacing.dart';
 
-/// A "Continue Watching" rail card, built from a WatchHistoryService
-/// entry. Tapping it re-opens the player at the same title/episode.
-///
-/// Note: because playback happens in a third-party embedded player the
-/// app doesn't control, there's no real playback percentage available —
-/// so this shows a "Recently watched" label rather than a fabricated
-/// progress bar.
+/// A "Continue Watching" rail card. Highlights on D-pad focus and auto-scrolls into view.
 class ContinueWatchingCard extends StatefulWidget {
   final Map<String, dynamic> entry;
   final VoidCallback? onRemove;
@@ -23,6 +17,18 @@ class ContinueWatchingCard extends StatefulWidget {
 class _ContinueWatchingCardState extends State<ContinueWatchingCard> {
   bool _hovering = false;
   bool _focused = false;
+
+  void _handleFocusChange(bool focused) {
+    setState(() => _focused = focused);
+    if (focused) {
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +70,7 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard> {
                   ),
                 );
               },
-              onFocusChange: (f) => setState(() => _focused = f),
+              onFocusChange: _handleFocusChange,
               borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
               focusColor: Colors.transparent,
               hoverColor: Colors.transparent,
@@ -100,7 +106,7 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard> {
                               gradient: LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
-                                colors: [Colors.transparent, Colors.black.withOpacity(0.55)],
+                                colors: [Colors.transparent, Colors.black.withValues(alpha: 0.55)],
                               ),
                             ),
                           ),
@@ -116,15 +122,17 @@ class _ContinueWatchingCardState extends State<ContinueWatchingCard> {
                             Positioned(
                               top: 6,
                               right: 6,
-                              child: GestureDetector(
-                                onTap: widget.onRemove,
-                                child: Container(
-                                  padding: const EdgeInsets.all(5),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withOpacity(0.6),
-                                    shape: BoxShape.circle,
+                              child: ExcludeFocus(
+                                child: GestureDetector(
+                                  onTap: widget.onRemove,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(5),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.6),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(Icons.close, color: Colors.white, size: 15),
                                   ),
-                                  child: const Icon(Icons.close, color: Colors.white, size: 15),
                                 ),
                               ),
                             ),

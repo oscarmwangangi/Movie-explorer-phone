@@ -463,6 +463,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                       children: [
                         Expanded(
                           child: ElevatedButton(
+                            autofocus: true,
                             onPressed: () {
                               Navigator.push(
                                 context,
