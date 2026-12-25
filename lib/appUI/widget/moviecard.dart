@@ -5,7 +5,13 @@ import 'package:movie_explorer/appUI/home/movie_details.dart';
 import 'package:movie_explorer/appUI/services/favorites_service.dart';
 
 /// A poster card used across Home rails, grids, and search results.
-/// Highlights on D-pad focus and automatically scrolls into view.
+///
+/// On mouse-driven platforms (desktop/web) hovering scales the card up
+/// slightly and reveals a dark overlay with a play affordance. On
+/// keyboard/D-pad (TV remote) navigation, the same overlay appears when
+/// the card receives focus, with a visible focus ring so it stays
+/// identifiable from a distance. On touch devices neither hover nor
+/// focus fires, so the card behaves exactly as a plain tap target.
 class Moviecard extends StatefulWidget {
   final dynamic movie;
 
@@ -61,18 +67,6 @@ class _MoviecardState extends State<Moviecard> {
     );
   }
 
-  void _handleFocusChange(bool focused) {
-    setState(() => _focused = focused);
-    if (focused) {
-      Scrollable.ensureVisible(
-        context,
-        alignment: 0.5,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final movie = widget.movie;
@@ -111,7 +105,7 @@ class _MoviecardState extends State<Moviecard> {
             child: InkWell(
               borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
               onTap: () => _openDetails(heroTag),
-              onFocusChange: _handleFocusChange,
+              onFocusChange: (f) => setState(() => _focused = f),
               focusColor: Colors.transparent,
               hoverColor: Colors.transparent,
               child: AnimatedScale(
@@ -123,79 +117,78 @@ class _MoviecardState extends State<Moviecard> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
                     border: _focused
-                        ? Border.all(color: AppColors.focusRing, width: 2.5)
-                        : Border.all(color: Colors.transparent, width: 2.5),
-                    boxShadow: highlighted
-                        ? [const BoxShadow(color: Colors.black87, blurRadius: 16, offset: Offset(0, 6))]
-                        : [],
-                  ),
-                  child: AspectRatio(
-                    aspectRatio: 2 / 3,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Hero(
-                          tag: heroTag,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                            child: Image.network(
-                              imageUrl,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => Container(
-                                color: AppColors.surfaceElevated,
-                                child: const Icon(Icons.movie, color: Colors.white24),
+                          ? Border.all(color: AppColors.focusRing, width: 2.5)
+                          : Border.all(color: Colors.transparent, width: 2.5),
+                      boxShadow: highlighted
+                          ? [const BoxShadow(color: Colors.black87, blurRadius: 16, offset: Offset(0, 6))]
+                          : [],
+                    ),
+                    child: AspectRatio(
+                      aspectRatio: 2 / 3,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Hero(
+                            tag: heroTag,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+                              child: Image.network(
+                                imageUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) => Container(
+                                  color: AppColors.surfaceElevated,
+                                  child: const Icon(Icons.movie, color: Colors.white24),
+                                ),
                               ),
                             ),
                           ),
-                        ),
 
-                        // Hover/focus overlay: dark gradient + play affordance.
-                        IgnorePointer(
-                          child: AnimatedOpacity(
-                            opacity: highlighted ? 1 : 0,
-                            duration: const Duration(milliseconds: 150),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [Colors.transparent, Colors.black.withValues(alpha: 0.85)],
-                                    stops: const [0.3, 1.0],
+                          // Hover/focus overlay: dark gradient + play affordance.
+                          IgnorePointer(
+                            child: AnimatedOpacity(
+                              opacity: highlighted ? 1 : 0,
+                              duration: const Duration(milliseconds: 150),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [Colors.transparent, Colors.black.withOpacity(0.85)],
+                                      stops: const [0.3, 1.0],
+                                    ),
                                   ),
-                                ),
-                                child: Align(
-                                  alignment: Alignment.bottomCenter,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: Container(
-                                      width: 34,
-                                      height: 34,
-                                      decoration: const BoxDecoration(
-                                        color: Colors.white,
-                                        shape: BoxShape.circle,
+                                  child: Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(bottom: 10),
+                                      child: Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: const BoxDecoration(
+                                          color: Colors.white,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(Icons.play_arrow, color: Colors.black, size: 20),
                                       ),
-                                      child: const Icon(Icons.play_arrow, color: Colors.black, size: 20),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
 
-                        // Quick add/remove favorite button, corner badge.
-                        Positioned(
-                          top: 6,
-                          right: 6,
-                          child: ExcludeFocus(
+                          // Quick add/remove favorite button, corner badge.
+                          Positioned(
+                            top: 6,
+                            right: 6,
                             child: GestureDetector(
                               onTap: _toggleFavorite,
                               child: Container(
                                 padding: const EdgeInsets.all(5),
                                 decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.55),
+                                  color: Colors.black.withOpacity(0.55),
                                   shape: BoxShape.circle,
                                 ),
                                 child: Icon(
@@ -206,14 +199,13 @@ class _MoviecardState extends State<Moviecard> {
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
           const SizedBox(height: 8),
           Text(
             title,

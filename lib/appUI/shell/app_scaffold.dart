@@ -6,7 +6,9 @@ import 'package:movie_explorer/reusable/responsive.dart';
 
 /// A Scaffold that adapts between the original phone layout (bottom nav
 /// bar, edge-to-edge content) and a laptop/desktop/TV layout (a premium
-/// top navigation bar, content centered and capped in width).
+/// top navigation bar, content centered and capped in width) based on
+/// the available window width. Used by the three top-level tab screens:
+/// Home, Search and Favorites.
 class AppScaffold extends StatelessWidget {
   final int activeIndex;
   final PreferredSizeWidget? appBar;
@@ -39,7 +41,7 @@ class AppScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: NetflixNavbar(activeIndex: activeIndex),
-      body: SafeArea(child: content),
+      body: content,
     );
   }
 }

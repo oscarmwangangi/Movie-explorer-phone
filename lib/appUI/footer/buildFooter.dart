@@ -27,22 +27,22 @@ Widget buildFooter(BuildContext context, int activeIndex) {
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
-        _FooterItem(icon: Icons.home, label: "Home", isActive: activeIndex == 0, onTap: () {
+        _footerItem(context, Icons.home, "Home", activeIndex == 0, () {
           if (activeIndex != 0) Navigator.pushReplacementNamed(context, HomeScreen.id);
         }),
-        _FooterItem(icon: Icons.movie_outlined, label: "Movies", isActive: activeIndex == 1, onTap: () {
+        _footerItem(context, Icons.movie_outlined, "Movies", activeIndex == 1, () {
           if (activeIndex != 1) Navigator.pushReplacementNamed(context, MoviesScreen.id);
         }),
-        _FooterItem(icon: Icons.live_tv_outlined, label: "TV Shows", isActive: activeIndex == 2, onTap: () {
+        _footerItem(context, Icons.live_tv_outlined, "TV Shows", activeIndex == 2, () {
           if (activeIndex != 2) Navigator.pushReplacementNamed(context, TVShowsScreen.id);
         }),
-        _FooterItem(icon: Icons.favorite, label: "My List", isActive: activeIndex == 3, onTap: () {
+        _footerItem(context, Icons.favorite, "My List", activeIndex == 3, () {
           if (activeIndex != 3) Navigator.pushReplacementNamed(context, FavoritesScreen.id);
         }),
-        _FooterItem(icon: Icons.search, label: "Search", isActive: activeIndex == 4, onTap: () {
+        _footerItem(context, Icons.search, "Search", activeIndex == 4, () {
           if (activeIndex != 4) Navigator.pushReplacementNamed(context, SearchScreen.id);
         }),
-        _FooterItem(icon: Icons.person_outline, label: "Profile", isActive: activeIndex == 5, onTap: () {
+        _footerItem(context, Icons.person_outline, "Profile", activeIndex == 5, () {
           if (activeIndex != 5) Navigator.pushNamed(context, ProfileScreen.id);
         }),
       ],
@@ -50,68 +50,26 @@ Widget buildFooter(BuildContext context, int activeIndex) {
   );
 }
 
-class _FooterItem extends StatefulWidget {
-  final IconData icon;
-  final String label;
-  final bool isActive;
-  final VoidCallback onTap;
-
-  const _FooterItem({
-    required this.icon,
-    required this.label,
-    required this.isActive,
-    required this.onTap,
-  });
-
-  @override
-  State<_FooterItem> createState() => _FooterItemState();
-}
-
-class _FooterItemState extends State<_FooterItem> {
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final bool highlighted = widget.isActive || _focused;
-    return Focus(
-      onFocusChange: (f) => setState(() => _focused = f),
-      child: InkWell(
-        onTap: widget.onTap,
-        borderRadius: BorderRadius.circular(16),
-        focusColor: Colors.transparent,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: _focused ? AppColors.accent : Colors.transparent,
-              width: 2,
-            ),
-            color: _focused ? AppColors.surfaceElevated : Colors.transparent,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                widget.icon,
-                size: 22,
-                color: highlighted ? Colors.white : AppColors.textSecondary,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                widget.label,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: highlighted ? FontWeight.bold : FontWeight.normal,
-                  color: highlighted ? Colors.white : AppColors.textSecondary,
-                ),
-              ),
-            ],
+Widget _footerItem(BuildContext context, IconData icon, String label, bool isActive, VoidCallback onTap) {
+  return GestureDetector(
+    onTap: onTap,
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(
+          icon,
+          size: 22,
+          color: isActive ? Colors.white : AppColors.textSecondary,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            color: isActive ? Colors.white : AppColors.textSecondary,
           ),
         ),
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }

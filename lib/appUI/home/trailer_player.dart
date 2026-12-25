@@ -10,9 +10,8 @@ import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:movie_explorer/main.dart';
-import 'package:movie_explorer/reusable/responsive.dart';
 
-/// Full-screen trailer playback for a single YouTube video with Android TV D-pad remote controls.
+/// Full-screen trailer playback for a single YouTube video.
 class TrailerPlayerScreen extends StatefulWidget {
   final String youtubeKey;
   final String title;
@@ -28,7 +27,12 @@ class TrailerPlayerScreen extends StatefulWidget {
 }
 
 class _TrailerPlayerScreenState extends State<TrailerPlayerScreen> with WindowListener {
+  // Mobile path (youtube_player_flutter has native platform support there).
   YoutubePlayerController? _controller;
+
+  // Windows path — youtube_player_flutter's embedded webview has no
+  // Windows implementation, but flutter_inappwebview (Edge WebView2) does,
+  // so we load YouTube's own embed player URL directly.
   InAppWebViewController? _winController;
   WebViewEnvironment? _webViewEnvironment;
   bool _winInitFailed = false;
@@ -51,6 +55,8 @@ class _TrailerPlayerScreenState extends State<TrailerPlayerScreen> with WindowLi
       return;
     }
 
+    // Linux has no maintained in-app webview option here — genuine gap,
+    // handled with an honest browser-fallback screen below.
     if (_isLinux) return;
 
     _controller = YoutubePlayerController(
@@ -109,7 +115,9 @@ class _TrailerPlayerScreenState extends State<TrailerPlayerScreen> with WindowLi
       windowManager.removeListener(this);
     }
     _hideTimer?.cancel();
-    resetPreferredOrientations();
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+    ]);
     _controller?.dispose();
     super.dispose();
   }
@@ -121,6 +129,20 @@ class _TrailerPlayerScreenState extends State<TrailerPlayerScreen> with WindowLi
         _isMinimized = true;
       });
       _winController?.pause();
+      _winController?.evaluateJavascript(source: """
+        (function() {
+          function pauseAll(w) {
+            try {
+              var vids = w.document.querySelectorAll('video, audio');
+              for (var i = 0; i < vids.length; i++) vids[i].pause();
+            } catch(e) {}
+            try {
+              for (var i = 0; i < w.frames.length; i++) pauseAll(w.frames[i]);
+            } catch(e) {}
+          }
+          pauseAll(window);
+        })();
+      """);
     }
   }
 
@@ -131,6 +153,22 @@ class _TrailerPlayerScreenState extends State<TrailerPlayerScreen> with WindowLi
         _isMinimized = false;
       });
       _winController?.resume();
+      _winController?.evaluateJavascript(source: """
+        (function() {
+          function playAll(w) {
+            try {
+              var vids = w.document.querySelectorAll('video, audio');
+              for (var i = 0; i < vids.length; i++) {
+                if (vids[i].paused && vids[i].currentTime > 0) vids[i].play().catch(function(){});
+              }
+            } catch(e) {}
+            try {
+              for (var i = 0; i < w.frames.length; i++) playAll(w.frames[i]);
+            } catch(e) {}
+          }
+          playAll(window);
+        })();
+      """);
     }
   }
 
@@ -231,110 +269,143 @@ class _TrailerPlayerScreenState extends State<TrailerPlayerScreen> with WindowLi
   Widget build(BuildContext context) {
     bool isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
 
-    final playerBody = _isWindows
-        ? (_winInitFailed
-            ? _buildBrowserFallback("Couldn't start the in-app player.")
-            : _winLoading || _webViewEnvironment == null
-                ? const Center(child: CircularProgressIndicator(color: AppColors.accent))
-                : MouseRegion(
-                    onHover: (_) => _onMouseMoved(),
-                    child: Stack(
-                      children: [
-                        InAppWebView(
-                          key: const ValueKey("win_trailer_player_webview"),
-                          webViewEnvironment: _webViewEnvironment,
-                          initialUrlRequest: URLRequest(
-                            url: WebUri("https://www.youtube.com/embed/${widget.youtubeKey}?autoplay=1"),
-                          ),
-                          initialSettings: InAppWebViewSettings(
-                            transparentBackground: false,
-                            mediaPlaybackRequiresUserGesture: false,
-                            allowsInlineMediaPlayback: true,
-                            javaScriptEnabled: true,
-                          ),
-                          onWebViewCreated: (controller) => _winController = controller,
-                          onLoadStart: (controller, url) => setState(() => _winLoading = true),
-                          onLoadStop: (controller, url) => setState(() => _winLoading = false),
-                        ),
-                        if (_isWindows && _isFullScreen && _showControls)
-                          Positioned(
-                            top: 20,
-                            right: 20,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: Colors.black54,
-                                borderRadius: BorderRadius.circular(30),
-                              ),
-                              child: IconButton(
-                                icon: const Icon(Icons.fullscreen_exit, color: Colors.white, size: 28),
-                                tooltip: "Exit Full Screen",
-                                onPressed: _exitWindowsFullScreen,
-                              ),
-                            ),
-                          ),
-                      ],
+    if (_isWindows) {
+      Widget body;
+      if (_winInitFailed) {
+        body = _buildBrowserFallback(
+          "Couldn't start the in-app player (WebView2 Runtime may be missing).",
+        );
+      } else if (_winLoading || _webViewEnvironment == null) {
+        body = const Center(child: CircularProgressIndicator(color: AppColors.accent));
+      } else {
+        body = MouseRegion(
+          onHover: (_) => _onMouseMoved(),
+          child: Stack(
+            children: [
+              InAppWebView(
+                  key: const ValueKey("win_trailer_player_webview"),
+                  webViewEnvironment: _webViewEnvironment,
+                  initialUrlRequest: URLRequest(
+                    url: WebUri("https://www.youtube.com/embed/${widget.youtubeKey}?autoplay=1"),
+                  ),
+                  initialSettings: InAppWebViewSettings(
+                    transparentBackground: false, // Prevents freeze during full-screen resize
+                    mediaPlaybackRequiresUserGesture: false,
+                    allowsInlineMediaPlayback: true,
+                    javaScriptEnabled: true,
+                    javaScriptCanOpenWindowsAutomatically: false,
+                    supportMultipleWindows: false,
+                  ),
+                  onWebViewCreated: (controller) {
+                    _winController = controller;
+                  },
+                  onLoadStart: (controller, url) {
+                    setState(() => _winLoading = true);
+                  },
+                  onLoadStop: (controller, url) {
+                    setState(() => _winLoading = false);
+                  },
+                  onCreateWindow: (controller, createWindowAction) async {
+                    return false;
+                  },
+                ),
+              // Floating exit button for Full Screen
+              if (_isWindows && _isFullScreen && _showControls)
+                Positioned(
+                  top: 20,
+                  right: 20,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(30),
                     ),
-                  ))
-        : _isLinux
-            ? _buildBrowserFallback("Trailer opens in your browser on Linux.")
-            : YoutubePlayerBuilder(
-                onExitFullScreen: () {
-                  resetPreferredOrientations();
-                },
-                player: YoutubePlayer(
-                  controller: _controller!,
-                  showVideoProgressIndicator: true,
-                  progressIndicatorColor: AppColors.accent,
-                  progressColors: const ProgressBarColors(
-                    playedColor: AppColors.accent,
-                    handleColor: AppColors.accent,
+                    child: IconButton(
+                      icon: const Icon(Icons.fullscreen_exit, color: Colors.white, size: 28),
+                      tooltip: "Exit Full Screen (Esc)",
+                      onPressed: _exitWindowsFullScreen,
+                    ),
                   ),
                 ),
-                builder: (context, player) => Center(child: player),
-              );
+            ],
+          ),
+        );
+      }
 
-    return Focus(
-      autofocus: true,
-      onKeyEvent: (node, event) {
-        if (event is KeyDownEvent) {
-          final key = event.logicalKey;
-          if (key == LogicalKeyboardKey.select ||
-              key == LogicalKeyboardKey.enter ||
-              key == LogicalKeyboardKey.numpadEnter ||
-              key == LogicalKeyboardKey.gameButtonA ||
-              key == LogicalKeyboardKey.space ||
-              key == LogicalKeyboardKey.mediaPlayPause) {
-            if (_controller != null) {
-              if (_controller!.value.isPlaying) {
-                _controller!.pause();
-              } else {
-                _controller!.play();
-              }
-            }
-            return KeyEventResult.handled;
-          } else if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.mediaRewind) {
-            if (_controller != null) {
-              final pos = _controller!.value.position;
-              _controller!.seekTo(pos - const Duration(seconds: 10));
-            }
-            return KeyEventResult.handled;
-          } else if (key == LogicalKeyboardKey.arrowRight || key == LogicalKeyboardKey.mediaFastForward) {
-            if (_controller != null) {
-              final pos = _controller!.value.position;
-              _controller!.seekTo(pos + const Duration(seconds: 10));
-            }
-            return KeyEventResult.handled;
-          } else if (key == LogicalKeyboardKey.goBack || key == LogicalKeyboardKey.escape) {
-            resetPreferredOrientations();
-            Navigator.of(context).pop();
-            return KeyEventResult.handled;
+      return KeyboardListener(
+        focusNode: FocusNode(),
+        autofocus: true,
+        onKeyEvent: (event) {
+          if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
+            _exitWindowsFullScreen();
           }
-        }
-        return KeyEventResult.ignored;
-      },
-      child: Scaffold(
+        },
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          appBar: _isFullScreen
+              ? null
+              : AppBar(
+                  backgroundColor: Colors.black,
+                  elevation: 0,
+                  leading: IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  title: Text(
+                    widget.title,
+                    style: const TextStyle(color: Colors.white, fontSize: 16),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  actions: [
+                    IconButton(
+                      icon: Icon(
+                        _isFullScreen ? Icons.fullscreen_exit : Icons.fullscreen,
+                        color: Colors.white,
+                      ),
+                      onPressed: _toggleWindowsFullScreen,
+                    ),
+                  ],
+                ),
+          body: body,
+        ),
+      );
+    }
+
+    if (_isLinux) {
+      return Scaffold(
         backgroundColor: Colors.black,
-        appBar: isLandscape || _isFullScreen
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.close, color: Colors.white),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          title: Text(
+            widget.title,
+            style: const TextStyle(color: Colors.white, fontSize: 16),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        body: _buildBrowserFallback("Trailer opens in your browser on Linux."),
+      );
+    }
+
+    return YoutubePlayerBuilder(
+      onExitFullScreen: () {
+        SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+      },
+      player: YoutubePlayer(
+        controller: _controller!,
+        showVideoProgressIndicator: true,
+        progressIndicatorColor: AppColors.accent,
+        progressColors: const ProgressBarColors(
+          playedColor: AppColors.accent,
+          handleColor: AppColors.accent,
+        ),
+      ),
+      builder: (context, player) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: isLandscape
             ? null
             : AppBar(
                 backgroundColor: Colors.black,
@@ -342,7 +413,7 @@ class _TrailerPlayerScreenState extends State<TrailerPlayerScreen> with WindowLi
                 leading: IconButton(
                   icon: const Icon(Icons.close, color: Colors.white),
                   onPressed: () {
-                    resetPreferredOrientations();
+                    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
                     Navigator.of(context).pop();
                   },
                 ),
@@ -352,22 +423,13 @@ class _TrailerPlayerScreenState extends State<TrailerPlayerScreen> with WindowLi
                   overflow: TextOverflow.ellipsis,
                 ),
                 actions: [
-                  if (_isWindows)
-                    IconButton(
-                      icon: Icon(
-                        _isFullScreen ? Icons.fullscreen_exit : Icons.fullscreen,
-                        color: Colors.white,
-                      ),
-                      onPressed: _toggleWindowsFullScreen,
-                    )
-                  else if (!_isLinux)
-                    IconButton(
-                      icon: const Icon(Icons.screen_rotation, color: Colors.white),
-                      onPressed: _toggleRotation,
-                    ),
+                  IconButton(
+                    icon: const Icon(Icons.screen_rotation, color: Colors.white),
+                    onPressed: _toggleRotation,
+                  ),
                 ],
               ),
-        body: playerBody,
+        body: Center(child: player),
       ),
     );
   }

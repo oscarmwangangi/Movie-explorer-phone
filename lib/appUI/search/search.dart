@@ -96,7 +96,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 }
 
-class _SearchTab extends StatefulWidget {
+class _SearchTab extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -104,38 +104,21 @@ class _SearchTab extends StatefulWidget {
   const _SearchTab({required this.label, required this.selected, required this.onTap});
 
   @override
-  State<_SearchTab> createState() => _SearchTabState();
-}
-
-class _SearchTabState extends State<_SearchTab> {
-  bool _focused = false;
-
-  @override
   Widget build(BuildContext context) {
-    return Focus(
-      onFocusChange: (f) => setState(() => _focused = f),
-      child: InkWell(
-        onTap: widget.onTap,
-        borderRadius: BorderRadius.circular(20),
-        focusColor: Colors.transparent,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: widget.selected ? AppColors.accent : AppColors.surface,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: _focused ? Colors.white : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          child: Text(
-            widget.label,
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: widget.selected || _focused ? FontWeight.bold : FontWeight.normal,
-              fontSize: 13,
-            ),
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.accent : AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+            fontSize: 13,
           ),
         ),
       ),

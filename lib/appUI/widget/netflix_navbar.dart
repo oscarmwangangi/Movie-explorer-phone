@@ -52,7 +52,14 @@ class NetflixNavbar extends StatelessWidget implements PreferredSizeWidget {
           _NavLink(label: "My List", selected: activeIndex == 3, onTap: () => _navigate(context, 3)),
           _NavLink(label: "Search", selected: activeIndex == 4, onTap: () => _navigate(context, 4)),
           const Spacer(),
-          const _ProfileNavButton(),
+          GestureDetector(
+            onTap: () => Navigator.pushNamed(context, ProfileScreen.id),
+            child: const CircleAvatar(
+              radius: 16,
+              backgroundColor: AppColors.surfaceElevated,
+              child: Icon(Icons.person, color: Colors.white70, size: 18),
+            ),
+          ),
         ],
       ),
     );
@@ -78,7 +85,7 @@ class _NavLinkState extends State<_NavLink> {
   Widget build(BuildContext context) {
     final bool highlighted = widget.selected || _hovering || _focused;
     return Padding(
-      padding: const EdgeInsets.only(right: 16),
+      padding: const EdgeInsets.only(right: 28),
       child: MouseRegion(
         onEnter: (_) => setState(() => _hovering = true),
         onExit: (_) => setState(() => _hovering = false),
@@ -86,68 +93,18 @@ class _NavLinkState extends State<_NavLink> {
           onFocusChange: (f) => setState(() => _focused = f),
           child: InkWell(
             onTap: widget.onTap,
-            borderRadius: BorderRadius.circular(6),
-            focusColor: Colors.transparent,
-            hoverColor: Colors.transparent,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: _focused ? AppColors.accent : Colors.transparent,
-                  width: 2,
-                ),
-                color: _focused ? AppColors.surfaceElevated : Colors.transparent,
-              ),
+            borderRadius: BorderRadius.circular(4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
               child: Text(
                 widget.label,
                 style: TextStyle(
                   color: highlighted ? Colors.white : AppColors.textSecondary,
-                  fontWeight: widget.selected || _focused ? FontWeight.bold : FontWeight.w500,
+                  fontWeight: widget.selected ? FontWeight.bold : FontWeight.w500,
                   fontSize: 15,
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ProfileNavButton extends StatefulWidget {
-  const _ProfileNavButton();
-
-  @override
-  State<_ProfileNavButton> createState() => _ProfileNavButtonState();
-}
-
-class _ProfileNavButtonState extends State<_ProfileNavButton> {
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Focus(
-      onFocusChange: (f) => setState(() => _focused = f),
-      child: InkWell(
-        onTap: () => Navigator.pushNamed(context, ProfileScreen.id),
-        borderRadius: BorderRadius.circular(20),
-        focusColor: Colors.transparent,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: _focused ? AppColors.accent : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          child: const CircleAvatar(
-            radius: 16,
-            backgroundColor: AppColors.surfaceElevated,
-            child: Icon(Icons.person, color: Colors.white70, size: 18),
           ),
         ),
       ),
